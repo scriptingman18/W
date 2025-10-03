@@ -1,0 +1,244 @@
+local WindUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/157nb/qie/refs/heads/main/fuck157"))()
+
+Start = tick()
+local vu = game:GetService("VirtualUser")
+game:GetService("Players").LocalPlayer.Idled:Connect(function()
+    vu:Button2Down(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+    task.wait(1)
+    vu:Button2Up(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+end)
+
+local abbrev = {"", "K", "M", "B", "T", "Qa", "Qi"}
+
+local function Format(value, idp)
+    local ex = math.floor(math.log(math.max(1, math.abs(value)), 1000))
+    local abbrevs = abbrev [1 + ex] or ("e+"..ex)
+    local normal = math.floor(value * ((10 ^ idp) / (1000 ^ ex))) / (10 ^ idp)
+    return ("%."..idp.."f%s"):format(normal, abbrevs)
+end
+
+local miao = 0
+spawn(function()
+    while task.wait(1) do
+        pcall(function()
+            miao = miao + 1
+        end)
+    end
+end)
+
+local totalPlayers = 0 
+local function updatePlayerCount() 
+    totalPlayers = #game.Players:GetPlayers() 
+end 
+game.Players.PlayerAdded:Connect(updatePlayerCount) 
+game.Players.PlayerRemoving:Connect(updatePlayerCount) 
+updatePlayerCount() 
+
+local Window = WindUI:CreateWindow({
+    Title = "æ— å¿ƒ", 
+    Icon = "rbxassetid://139743288604595", 
+    Author = "Nov23Y", 
+    Folder = "",
+    Size = UDim2.fromOffset(290, 340),
+    Transparent = true,
+    Theme = "Dark",
+    SideBarWidth = 130, 
+    HasOutline = true, 
+})
+
+Window:EditOpenButton({
+    Title = "æ— å¿ƒ",
+    Icon = "image-upscale",  
+    CornerRadius = UDim.new(0,10),
+    StrokeThickness = 3,
+    Color = ColorSequence.new(
+        Color3.fromHex("FF0F7B"), 
+        Color3.fromHex("F89B29")
+    )
+})
+
+local kill = Window:Tab({
+    Title = "Kill",
+    Icon = "",
+})
+
+local Players = game:GetService("Players")
+
+_G.airStrike = false
+local airStrikeLoop = nil
+
+local function safeTouch(player)
+    if player == Players.LocalPlayer then return end
+    
+    local character = player.Character
+    if not (character and character:FindFirstChild("Head")) then return end
+    
+    local localCharacter = Players.LocalPlayer.Character
+    if not localCharacter then return end
+    
+    local head = character.Head
+    local leftHand = localCharacter:FindFirstChild("LeftHand")
+    if not (head and leftHand) then return end
+    
+    pcall(function()
+        firetouchinterest(head, leftHand, 0) 
+        task.wait(0.01)
+        firetouchinterest(head, leftHand, 1) 
+    end)
+end
+
+kill:Toggle({
+    Title = "å‡»æ€",
+    Value = true,
+    Callback = function(enable)
+        _G.airStrike = enable
+        
+        if airStrikeLoop then
+            airStrikeLoop:Disconnect()
+            airStrikeLoop = nil
+        end
+        
+        if enable then
+            airStrikeLoop = game:GetService("RunService").Heartbeat:Connect(function()
+                for _, player in ipairs(Players:GetPlayers()) do
+                    safeTouch(player)
+                end
+            end)
+        end
+    end
+})
+
+local punchConnection = nil
+kill:Toggle({
+    Title = "æŒ¥æ‹³",
+    Value = true,
+    Callback = function(Value)
+        if punchConnection then
+            punchConnection:Disconnect()
+            punchConnection = nil
+        end
+        
+        if Value then
+            punchConnection = game:GetService("RunService").Heartbeat:Connect(function()
+                pcall(function()
+                    local args1 = {"punch", "leftHand"}
+                    local args2 = {"punch", "rightHand"}
+                    localEvent = Players.LocalPlayer.muscleEvent
+                    localEvent:FireServer(unpack(args1))
+                    localEvent:FireServer(unpack(args2))
+
+                    local backpack = Players.LocalPlayer.Backpack
+                    local character = Players.LocalPlayer.Character
+                    if backpack:FindFirstChild("Punch") and character then
+                        character.Humanoid:EquipTool(backpack.Punch)
+                    end
+                end)
+            end)
+        end
+    end
+})
+
+_G.switchServers = false
+local switchLoop = nil
+
+local function findNewServer()
+    local Http = game:GetService("HttpService")
+    local TPS = game:GetService("TeleportService")
+    local Api = "https://games.roblox.com/v1/games/"
+    local placeId = game.PlaceId
+
+    local function listServers(cursor)
+        local url = Api..placeId.."/servers/Public?sortOrder=Desc&limit=100"
+        if cursor then url ..= "&cursor="..cursor end
+        return Http:JSONDecode(game:HttpGet(url))
+    end
+
+    local function findOptimalServer()
+        local cursor
+        repeat
+            local servers = listServers(cursor)
+            for _, server in ipairs(servers.data) do
+                if server.playing >= 14 and server.playing <= 17 then
+                    return server
+                end
+            end
+            cursor = servers.nextPageCursor
+        until not cursor
+        return nil
+    end
+
+    local optimal = findOptimalServer()
+    if optimal then
+        TPS:TeleportToPlaceInstance(placeId, optimal.id)
+    else
+        local firstServer = listServers().data[1]
+        if firstServer then
+            TPS:TeleportToPlaceInstance(placeId, firstServer.id)
+        end
+    end
+end
+
+kill:Toggle({
+    Title = "æ¢æœ",
+    Desc = "2åˆ†é’Ÿæ¢ä¸€æ¬¡",
+    Value = true,
+    Callback = function(state)
+        _G.switchServers = state
+        
+        if switchLoop then
+            switchLoop:Disconnect()
+            switchLoop = nil
+        end
+        
+        if state then
+            switchLoop = game:GetService("RunService").Heartbeat:Connect(function()
+                if not _G.switchServers then return end
+                switchLoop:Disconnect()
+                switchLoop = nil
+                
+                task.wait(120)
+                pcall(findNewServer)
+                
+                if _G.switchServers then
+                    switchLoop = game:GetService("RunService").Heartbeat:Connect(function()                                
+                    end)
+                end
+            end)
+        end
+    end
+})
+task.spawn(function()
+    task.wait(40) 
+
+    local Http = game:GetService("HttpService")
+    local TPS = game:GetService("TeleportService")
+    local Api = "https://games.roblox.com/v1/games/"
+    local placeId = game.PlaceId
+
+    local function listServers(cursor)
+        local url = Api..placeId.."/servers/Public?sortOrder=Desc&limit=100"
+        if cursor then url ..= "&cursor="..cursor end
+        return Http:JSONDecode(game:HttpGet(url))
+    end
+
+    local function findServer()
+        local cursor
+        repeat
+            local servers = listServers(cursor)
+            for _, server in ipairs(servers.data) do
+                if server.playing >= 16 and server.playing <= 17 then
+                    return server
+                end
+            end
+            cursor = servers.nextPageCursor
+        until not cursor
+        return nil
+    end
+
+    local target = findServer()
+    if target then
+        TPS:TeleportToPlaceInstance(placeId, target.id)
+    else
+        warn("No server found with 16-17 players")
+    end
+end)
